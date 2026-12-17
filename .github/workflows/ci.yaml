@@ -12,5 +12,8 @@ jobs:
     needs: [LintCode]
     uses: ./.github/workflows/secret-scan.yaml
     secrets: inherit
+  dependency-scan:
+    needs: [Secret-Scan]
+    uses: ./.github/workflows/dependency-scan.yaml
 
 
