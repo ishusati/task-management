@@ -17,7 +17,7 @@ jobs:
     uses: ./.github/workflows/dependency-scan.yaml
 
   sonarqube:
-    needs: [Secret-Scan]
+    needs: [dependency-scan]
     uses: ./.github/workflows/sonarqube.yaml
     secrets: inherit
 
