@@ -17,7 +17,7 @@ jobs:
     uses: ./.github/workflows/dependency-scan.yaml
 
   sonarqube:
-    needs: [LintCode]
+    needs: [Secret-Scan]
     uses: ./.github/workflows/sonarqube.yaml
     secrets: inherit
 
