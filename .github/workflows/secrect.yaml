@@ -1,0 +1,5 @@
+name: Secrect Scan
+
+on:
+  workflow_call:
+
