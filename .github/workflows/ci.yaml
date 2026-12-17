@@ -8,10 +8,9 @@ on:
 jobs:
   LintCode:
     uses: ./.github/workflows/codelint.yaml
-
-Secret-Scan:
-  needs: [LintCode]
-  uses: ./.github/workflows/secret-scan.yml
-  secrets: inherit
+  Secret-Scan:
+    needs: [LintCode]
+    uses: ./.github/workflows/secret-scan.yml
+    secrets: inherit
 
 
