@@ -6,7 +6,7 @@ on:
 
 jobs:
   frontend-lint:
-    name: Frontend Lint
+   # name: Frontend Lint
     runs-on: ubuntu-latest
 
     steps:
@@ -28,7 +28,7 @@ jobs:
         working-directory: ./frontend
         run: npm run lint
   backend-lint:
-    name: Backend Lint
+  #  name: Backend Lint
     runs-on: ubuntu-latest
 
     steps:
