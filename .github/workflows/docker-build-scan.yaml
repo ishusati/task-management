@@ -1,0 +1,184 @@
+
+name: Docker Build Scan and Push
+
+on:
+  workflow_call: 
+
+jobs:
+
+  # JOB 1: Dockerfile Lint
+  docker-lint:
+    name: Dockerfile Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Frontend Dockerfile Lint
+        uses: hadolint/hadolint-action@v3.3.0
+        with:
+          dockerfile: frontend/Dockerfile
+          failure-threshold: error
+
+      - name: Backend Dockerfile Lint
+        uses: hadolint/hadolint-action@v3.3.0
+        with:
+          dockerfile: backend/Dockerfile
+          failure-threshold: error
+
+
+  # JOB 2: Build Both Docker Images
+  docker-build:
+    name: Docker Build
+    needs: docker-lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Build Frontend Image
+        run: |
+          docker build \
+            -t task-frontend:${{ github.sha }} \
+            ./frontend
+
+      - name: Build Backend Image
+        run: |
+          docker build \
+            -t task-backend:${{ github.sha }} \
+            ./backend
+
+      - name: Save Both Images
+        run: |
+          docker save \
+            task-frontend:${{ github.sha }} \
+            task-backend:${{ github.sha }} \
+            -o docker-images.tar
+
+      - name: Upload Docker Images
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-images
+          path: docker-images.tar
+          retention-days: 1
+
+
+  # JOB 3: Frontend Image Scan
+  frontend-scan:
+    name: Frontend Trivy Scan
+    needs: docker-build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Docker Images
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-images
+
+      - name: Load Docker Images
+        run: docker load -i docker-images.tar
+
+      - name: Scan Frontend Image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: task-frontend:${{ github.sha }}
+          format: json
+          output: frontend-trivy-report.json
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          vuln-type: os,library
+          exit-code: '0'
+
+      - name: Upload Frontend Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-trivy-report
+          path: frontend-trivy-report.json
+          if-no-files-found: warn
+          retention-days: 30
+
+
+  # JOB 4: Backend Image Scan
+  backend-scan:
+    name: Backend Trivy Scan
+    needs: docker-build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Docker Images
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-images
+
+      - name: Load Docker Images
+        run: docker load -i docker-images.tar
+
+      - name: Scan Backend Image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: task-backend:${{ github.sha }}
+          format: json
+          output: backend-trivy-report.json
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          vuln-type: os,library
+          exit-code: '0'
+
+      - name: Upload Backend Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-trivy-report
+          path: backend-trivy-report.json
+          if-no-files-found: warn
+          retention-days: 30
+
+
+  # JOB 5: Push Both Images to Docker Hub
+  docker-push:
+    name: Docker Hub Push
+    needs:
+      - frontend-scan
+      - backend-scan
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Docker Images
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-images
+
+      - name: Load Docker Images
+        run: docker load -i docker-images.tar
+
+      - name: Docker Hub Login
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Tag Both Images
+        run: |
+          docker tag task-frontend:${{ github.sha }} \
+            ${{ secrets.DOCKERHUB_USERNAME }}/task-frontend:${{ github.sha }}
+
+          docker tag task-frontend:${{ github.sha }} \
+            ${{ secrets.DOCKERHUB_USERNAME }}/task-frontend:latest
+
+          docker tag task-backend:${{ github.sha }} \
+            ${{ secrets.DOCKERHUB_USERNAME }}/task-backend:${{ github.sha }}
+
+          docker tag task-backend:${{ github.sha }} \
+            ${{ secrets.DOCKERHUB_USERNAME }}/task-backend:latest
+
+      - name: Push Frontend Image
+        run: |
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/task-frontend:${{ github.sha }}
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/task-frontend:latest
+
+      - name: Push Backend Image
+        run: |
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/task-backend:${{ github.sha }}
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/task-backend:latest
