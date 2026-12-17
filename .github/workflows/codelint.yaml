@@ -1,12 +1,12 @@
+
 name: Lint Code
 
 on:
   workflow_call:
 
-
 jobs:
-  lint:
-    name: Run Linters
+  frontend-lint:
+    name: Frontend Lint
     runs-on: ubuntu-latest
 
     steps:
@@ -16,14 +16,45 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22' # Matches current LTS; update as needed
-          cache: 'npm'
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Install dependencies
+        working-directory: ./frontend
         run: npm ci
 
       - name: Run ESLint
+        working-directory: ./frontend
         run: npm run lint
 
       - name: Check Prettier formatting
+        working-directory: ./frontend
+        run: npm run format:check
+
+  backend-lint:
+    name: Backend Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ./backend
+        run: npm ci
+
+      - name: Run ESLint
+        working-directory: ./backend
+        run: npm run lint
+
+      - name: Check Prettier formatting
+        working-directory: ./backend
         run: npm run format:check
