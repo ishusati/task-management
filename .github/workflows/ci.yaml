@@ -21,4 +21,7 @@ jobs:
     uses: ./.github/workflows/sonarqube.yaml
     secrets: inherit
 
+  dockerlint:
+    needs: [sonarqube]
+    uses: ./.github/workflows/dockerfile-lint.yaml
 
